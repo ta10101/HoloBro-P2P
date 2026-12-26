@@ -144,7 +144,8 @@ pub fn list_bookmarks(_: ()) -> ExternResult<Vec<BookmarkRow>> {
     for (ah, record) in pairs {
         let b: Bookmark = record
             .entry
-            .to_app_option()?
+            .to_app_option()
+            .map_err(|e| wasm_error!(e))?
             .ok_or(wasm_error!(WasmErrorInner::Guest("invalid bookmark".into())))?;
         out.push(BookmarkRow {
             action_hash: ah,
@@ -185,7 +186,8 @@ pub fn list_trusted_contacts(_: ()) -> ExternResult<Vec<ContactRow>> {
         let author = record.action().author().clone();
         let c: TrustedContact = record
             .entry
-            .to_app_option()?
+            .to_app_option()
+            .map_err(|e| wasm_error!(e))?
             .ok_or(wasm_error!(WasmErrorInner::Guest("invalid contact".into())))?;
         out.push(ContactRow {
             action_hash: ah,
@@ -224,7 +226,8 @@ pub fn list_thread_messages(input: ListThreadInput) -> ExternResult<Vec<ChatMess
         let author = record.action().author().clone();
         let m: ChatMessage = record
             .entry
-            .to_app_option()?
+            .to_app_option()
+            .map_err(|e| wasm_error!(e))?
             .ok_or(wasm_error!(WasmErrorInner::Guest("invalid chat".into())))?;
         out.push(ChatMessageRow {
             action_hash: ah,
@@ -257,7 +260,8 @@ pub fn list_recent_signals(_: ()) -> ExternResult<Vec<WebRtcSignalRow>> {
         let author = record.action().author().clone();
         let s: WebRtcSignal = record
             .entry
-            .to_app_option()?
+            .to_app_option()
+            .map_err(|e| wasm_error!(e))?
             .ok_or(wasm_error!(WasmErrorInner::Guest("invalid signal".into())))?;
         out.push(WebRtcSignalRow {
             action_hash: ah,
@@ -291,7 +295,8 @@ pub fn list_history(_: ()) -> ExternResult<Vec<HistoryRow>> {
         let author = record.action().author().clone();
         let h: HistoryEntry = record
             .entry
-            .to_app_option()?
+            .to_app_option()
+            .map_err(|e| wasm_error!(e))?
             .ok_or(wasm_error!(WasmErrorInner::Guest("invalid history".into())))?;
         out.push(HistoryRow {
             action_hash: ah,
@@ -435,7 +440,8 @@ pub fn list_assistant_conversation(input: ListConversationInput) -> ExternResult
         let author = record.action().author().clone();
         let m: AssistantMessage = record
             .entry
-            .to_app_option()?
+            .to_app_option()
+            .map_err(|e| wasm_error!(e))?
             .ok_or(wasm_error!(WasmErrorInner::Guest("invalid assistant msg".into())))?;
         out.push(AssistantMessageRow {
             action_hash: ah,
@@ -473,7 +479,8 @@ pub fn list_shared_pages(_: ()) -> ExternResult<Vec<SharedPageRow>> {
         let author = record.action().author().clone();
         let p: SharedPage = record
             .entry
-            .to_app_option()?
+            .to_app_option()
+            .map_err(|e| wasm_error!(e))?
             .ok_or(wasm_error!(WasmErrorInner::Guest("invalid shared page".into())))?;
         out.push(SharedPageRow {
             action_hash: ah,
@@ -499,7 +506,8 @@ pub fn get_shared_page(action_hash: ActionHash) -> ExternResult<Option<SharedPag
     let author = record.action().author().clone();
     let p: SharedPage = record
         .entry
-        .to_app_option()?
+        .to_app_option()
+        .map_err(|e| wasm_error!(e))?
         .ok_or(wasm_error!(WasmErrorInner::Guest("invalid shared page".into())))?;
     Ok(Some(SharedPageRow {
         action_hash,
@@ -584,7 +592,8 @@ pub fn list_shared_links(_: ()) -> ExternResult<Vec<SharedLinkRow>> {
         let author = record.action().author().clone();
         let l: SharedLink = record
             .entry
-            .to_app_option()?
+            .to_app_option()
+            .map_err(|e| wasm_error!(e))?
             .ok_or(wasm_error!(WasmErrorInner::Guest("invalid shared link".into())))?;
         out.push(SharedLinkRow {
             action_hash: ah,

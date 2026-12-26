@@ -89,7 +89,7 @@ jobs:
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "HoloBro ${{ github.ref_name }}"
-          releaseBody: "Desktop bundles (Standard tier label) with fetched Holochain 0.2.x sidecars — verify compatibility with your DNA before production use. See [holochain-sidecars.manifest.json](https://github.com/${{ github.repository }}/blob/master/holochain-sidecars.manifest.json) and [Build from source](https://github.com/${{ github.repository }}/blob/master/README.md#build-from-source)."
+          releaseBody: "Desktop bundles (Standard tier label) with fetched Holochain 0.7.3 sidecars. See [holochain-sidecars.manifest.json](https://github.com/${{ github.repository }}/blob/master/holochain-sidecars.manifest.json) and [Build from source](https://github.com/${{ github.repository }}/blob/master/README.md#build-from-source)."
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}

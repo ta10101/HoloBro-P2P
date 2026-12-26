@@ -27,7 +27,9 @@ futures-util = "0.3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "net", "io-util", "sync"] }
 if-addrs = "0.13"
 hostname = "0.4"
-hickory-resolver = { version = "0.24", features = ["tokio-runtime", "system-config"] }
+hickory-resolver = { version = "0.26.4", features = ["tokio", "system-config"] }
+# hickory-proto reaches critical-section through once_cell; `std` supplies the lock implementation it links against.
+critical-section = { version = "1", features = ["std"] }
 native-tls = "0.2"
 tokio-native-tls = "0.3"
 tauri-plugin-shell = "2"
