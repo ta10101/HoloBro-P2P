@@ -151,7 +151,7 @@ Pull requests run **lint**, **Vite builds** (all release tiers), and **desktop-c
 
 ### Prerequisites
 
-- **Node.js** (LTS recommended)  
+- **Node.js** 22.12+ or 24+ (LTS recommended)  
 - **Rust** (`rustup`)  
 - **Tauri prerequisites** for your OS: [Windows](https://v2.tauri.app/start/prerequisites/) · [macOS](https://v2.tauri.app/start/prerequisites/) · [Linux](https://v2.tauri.app/start/prerequisites/)
 
@@ -290,7 +290,7 @@ npm run lint   # TypeScript (tsc --noEmit)
 npm test       # Vitest unit tests
 ```
 
-`@holochain/client` is pinned to a specific version that matches your conductor; bump it deliberately when you upgrade the hApp toolchain.
+`@holochain/client` is pinned to a specific version that matches your conductor (currently client 0.21.3 with Holochain 0.7.3); bump it deliberately when you upgrade the hApp toolchain.
 
 ---
 

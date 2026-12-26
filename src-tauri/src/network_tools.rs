@@ -1,10 +1,11 @@
 //! Local network diagnostics: interfaces, public IP, traceroute, rough throughput, DNS, BGP, RDAP.
 
 use futures_util::StreamExt;
-use hickory_resolver::config::{ResolverConfig, ResolverOpts};
+use hickory_resolver::config::{ResolverConfig, CLOUDFLARE};
+use hickory_resolver::net::runtime::TokioRuntimeProvider;
 use hickory_resolver::proto::rr::RData;
 use hickory_resolver::proto::rr::RecordType;
-use hickory_resolver::TokioAsyncResolver;
+use hickory_resolver::TokioResolver;
 use serde::{Deserialize, Serialize};
 use std::net::IpAddr;
 use std::path::Path;
@@ -621,10 +622,17 @@ pub async fn net_nmap_scan(req: NmapScanReq) -> Result<NmapScanResult, String> {
     })
 }
 
-fn dns_resolver() -> TokioAsyncResolver {
-    TokioAsyncResolver::tokio_from_system_conf().unwrap_or_else(|_| {
-        TokioAsyncResolver::tokio(ResolverConfig::cloudflare(), ResolverOpts::default())
-    })
+fn dns_resolver() -> Result<TokioResolver, String> {
+    TokioResolver::builder_tokio()
+        .and_then(|b| b.build())
+        .or_else(|_| {
+            TokioResolver::builder_with_config(
+                ResolverConfig::udp_and_tcp(&CLOUDFLARE),
+                TokioRuntimeProvider::default(),
+            )
+            .build()
+        })
+        .map_err(|e| e.to_string())
 }
 
 #[derive(Debug, Deserialize)]
@@ -647,9 +655,9 @@ fn rdata_line(r: &RData) -> String {
     match r {
         RData::A(a) => a.to_string(),
         RData::AAAA(a) => a.to_string(),
-        RData::MX(mx) => format!("{} {}", mx.preference(), mx.exchange()),
+        RData::MX(mx) => format!("{} {}", mx.preference, mx.exchange),
         RData::TXT(txt) => txt
-            .txt_data()
+            .txt_data
             .iter()
             .map(|b| String::from_utf8_lossy(b).into_owned())
             .collect::<Vec<_>>()
@@ -669,76 +677,43 @@ pub async fn net_dns_lookup(req: DnsLookupReq) -> Result<DnsLookupResult, String
         return Err("Invalid name (empty or too long).".into());
     }
     let rt = req.record_type.trim().to_uppercase();
-    let resolver = dns_resolver();
+    let resolver = dns_resolver()?;
     let notes = vec![
         "Resolver: system DNS when available; otherwise Cloudflare 1.1.1.1.".into(),
     ];
 
-    let mut lines: Vec<String> = Vec::new();
-
-    match rt.as_str() {
-        "A" => {
-            let l = resolver.ipv4_lookup(name).await.map_err(|e| e.to_string())?;
-            for a in l.iter() {
-                lines.push(a.to_string());
-            }
-        }
-        "AAAA" => {
-            let l = resolver.ipv6_lookup(name).await.map_err(|e| e.to_string())?;
-            for a in l.iter() {
-                lines.push(a.to_string());
-            }
-        }
-        "MX" => {
-            let l = resolver.mx_lookup(name).await.map_err(|e| e.to_string())?;
-            for mx in l.iter() {
-                lines.push(format!("{} {}", mx.preference(), mx.exchange()));
-            }
-        }
-        "TXT" => {
-            let l = resolver.txt_lookup(name).await.map_err(|e| e.to_string())?;
-            for txt in l.iter() {
-                let s: String = txt
-                    .txt_data()
-                    .iter()
-                    .map(|b| String::from_utf8_lossy(b).into_owned())
-                    .collect::<Vec<_>>()
-                    .join("");
-                lines.push(s);
-            }
-        }
-        "NS" => {
-            let l = resolver.ns_lookup(name).await.map_err(|e| e.to_string())?;
-            for ns in l.iter() {
-                lines.push(ns.to_string());
-            }
-        }
-        "CNAME" => {
-            let l = resolver
-                .lookup(name, RecordType::CNAME)
-                .await
-                .map_err(|e| e.to_string())?;
-            for rec in l.record_iter() {
-                if let Some(d) = rec.data() {
-                    lines.push(rdata_line(d));
-                }
-            }
-        }
-        "PTR" => {
-            let ip: IpAddr = name
-                .parse()
-                .map_err(|_| "PTR here means reverse DNS: enter an IPv4 or IPv6 address.".to_string())?;
-            let l = resolver.reverse_lookup(ip).await.map_err(|e| e.to_string())?;
-            for ptr in l.iter() {
-                lines.push(ptr.to_string());
-            }
-        }
+    let record_type = match rt.as_str() {
+        "A" => RecordType::A,
+        "AAAA" => RecordType::AAAA,
+        "MX" => RecordType::MX,
+        "TXT" => RecordType::TXT,
+        "NS" => RecordType::NS,
+        "CNAME" => RecordType::CNAME,
+        "PTR" => RecordType::PTR,
         other => {
             return Err(format!(
                 "Unsupported record type \"{other}\". Try A, AAAA, MX, TXT, NS, CNAME, or PTR."
             ));
         }
+    };
+
+    let lookup = if record_type == RecordType::PTR {
+        let ip: IpAddr = name
+            .parse()
+            .map_err(|_| "PTR here means reverse DNS: enter an IPv4 or IPv6 address.".to_string())?;
+        resolver.reverse_lookup(ip).await
+    } else {
+        resolver.lookup(name, record_type).await
     }
+    .map_err(|e| e.to_string())?;
+
+    // Answers can also hold the CNAME chain that led to the requested records.
+    let mut lines: Vec<String> = lookup
+        .answers()
+        .iter()
+        .filter(|rec| rec.record_type() == record_type)
+        .map(|rec| rdata_line(&rec.data))
+        .collect();
 
     if lines.is_empty() {
         lines.push("(no records)".into());

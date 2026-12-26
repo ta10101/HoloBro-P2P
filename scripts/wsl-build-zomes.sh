@@ -9,4 +9,4 @@ cd "$ROOT"
 
 export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS="${CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS:+${CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS} }--cfg getrandom_backend=\"custom\""
 
-exec cargo build --release --target wasm32-unknown-unknown
+exec cargo build --locked --release --target wasm32-unknown-unknown -p anon_browser_integrity -p anon_browser
