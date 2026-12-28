@@ -7,7 +7,7 @@
 
 **HoloBro** is a **local-first desktop shell**: **Tauri + React** for the UI, optional **Holochain** for bookmarks, contacts, chat, and WebRTC signaling, plus an embedded **WebView2** / **WebKit** browser, HTTP fetch bridge, LLM assistant hooks, and **network tools** (IP stats, traceroute, rough speed check).
 
-Repository: **[github.com/ta10101/Holobro](https://github.com/ta10101/Holobro)** (GitHub may redirect from `HoloBro`.)
+Repository: **[github.com/ta10101/HoloBro-P2P](https://github.com/ta10101/HoloBro-P2P)**. It replaces the archived [Holobro](https://github.com/ta10101/Holobro) repository.
 
 > This project is a **scaffold**. Strong anonymity guarantees, production-grade chat encryption, TURN for WebRTC, and fully hardened web isolation are follow-on work.
 
@@ -42,7 +42,7 @@ Repository: **[github.com/ta10101/Holobro](https://github.com/ta10101/Holobro)**
 
 ## Install prebuilt binaries
 
-When [GitHub Releases](https://github.com/ta10101/Holobro/releases) publishes assets, download the file that matches your OS and CPU.
+There are no prebuilt binaries for this version yet, so [build from source](#build-from-source) for now. When [GitHub Releases](https://github.com/ta10101/HoloBro-P2P/releases) has files, download the one that matches your OS and CPU. The installers in the archived repository are an older version.
 
 ### Windows (x64)
 
