@@ -6,7 +6,7 @@ This document records **intent** for distribution and cryptography. It is **not*
 
 ## 1. Security target (later milestones)
 
-**Current v1 (shipped patterns):** optional shared passphrases for chat and bookmark payloads (`VITE_HC_CHAT_PASSPHRASE`, `VITE_HC_BOOKMARK_PASSPHRASE`), AES-GCM in the client before zome calls. Signing proves authorship; confidentiality depends on those envelopes and on **not** putting data on chain.
+**Current v1 (shipped patterns):** required shared passphrases for chat and bookmark payloads, typed in the app and kept in memory only, AES-GCM in the client before zome calls. Signing proves authorship; confidentiality depends on those envelopes and on **not** putting data on chain.
 
 **Target direction (not yet implemented):**
 

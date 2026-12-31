@@ -42,6 +42,7 @@ import {
   type SharedLinkRow,
   type SharedPageRow,
 } from '../holochain';
+import { usePassphrase } from '../lib/passphrases';
 import { attachLocalVideo, createPeerConnection, wireRemoteStream } from '../webrtc';
 import {
   loadJson,
@@ -188,6 +189,8 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // ─── Holochain connection ───────────────────────────────────
   const [hc, setHc] = useState<AppWebsocket | null>(null);
+  const chatPassphrase = usePassphrase('chat');
+  const bookmarkPassphrase = usePassphrase('bookmark');
   const [hcStatus, setHcStatus] = useState<string>('Disconnected (demo storage)');
   const [hcLastError, setHcLastError] = useState<string | null>(null);
   const hcConnectingRef = useRef(false);
@@ -379,7 +382,10 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       bookmarkMergedForHcRef.current = null;
       return;
     }
-    if (!hc) return;
+    if (!hc || !bookmarkPassphrase) {
+      bookmarkMergedForHcRef.current = null;
+      return;
+    }
     if (bookmarkMergedForHcRef.current === hc) return;
     let cancelled = false;
     void (async () => {
@@ -407,7 +413,7 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return () => {
       cancelled = true;
     };
-  }, [hc, bookmarkHolochainSync]);
+  }, [hc, bookmarkHolochainSync, bookmarkPassphrase]);
 
   useEffect(() => {
     if (!contactHolochainSync) {
@@ -483,12 +489,14 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [hc, sharedLinkHolochainSync]);
 
   // ─── Mirror effects ─────────────────────────────────────────
+  // Only after the merge above, or bookmarks that exist on this device alone would be lost.
   useEffect(() => {
-    if (!hc || !bookmarkHolochainSync || pendingOps.length > 0) return;
+    if (!hc || !bookmarkHolochainSync || !bookmarkPassphrase || pendingOps.length > 0) return;
+    if (bookmarkMergedForHcRef.current !== hc) return;
     const d = mirrorBookmarks(bookmarks);
     setDemoBookmarks(d);
     saveJson(LS_BOOKMARKS, d);
-  }, [hc, bookmarkHolochainSync, bookmarks, pendingOps.length]);
+  }, [hc, bookmarkHolochainSync, bookmarkPassphrase, bookmarks, pendingOps.length]);
 
   useEffect(() => {
     if (!hc || !contactHolochainSync || pendingOps.length > 0) return;
@@ -498,13 +506,13 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [hc, contactHolochainSync, contacts, pendingOps.length]);
 
   useEffect(() => {
-    if (!hc || pendingOps.length > 0) return;
+    if (!hc || !chatPassphrase || pendingOps.length > 0) return;
     setDemoChat((prev) => {
       const next = mergeThreadIntoDemoChat(prev, threadId, chatMessages);
       saveJson(LS_CHAT, next);
       return next;
     });
-  }, [hc, chatMessages, threadId, pendingOps.length]);
+  }, [hc, chatPassphrase, chatMessages, threadId, pendingOps.length]);
 
   useEffect(() => {
     if (!hc || !sharedLinkHolochainSync || pendingOps.length > 0) return;
@@ -515,10 +523,17 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // ─── Pending ops replay ─────────────────────────────────────
   useEffect(() => {
-    if (!hc || pendingOps.length === 0 || replayInFlightRef.current) return;
+    if (!hc || replayInFlightRef.current) return;
+    // Chat and bookmarks wait in the queue until there is a passphrase to encrypt them with.
+    const isLocked = (op: PendingOp) =>
+      (op.kind === 'chat' && !chatPassphrase) ||
+      (op.kind === 'bookmark' && bookmarkHolochainSync && !bookmarkPassphrase);
+    const waiting = pendingOps.filter(isLocked);
+    const ready = pendingOps.filter((op) => !isLocked(op));
+    if (ready.length === 0) return;
     replayInFlightRef.current = true;
     void (async () => {
-      let remaining = [...pendingOps];
+      let remaining = ready;
       let applied = 0;
       for (let i = 0; i < remaining.length; i += 1) {
         const op = remaining[i];
@@ -546,14 +561,14 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           applied += 1;
         } catch {
           remaining = remaining.slice(i);
-          setPendingOps(remaining);
+          setPendingOps([...waiting, ...remaining]);
           setHcStatus(`Connected (sync paused: ${remaining.length} queued op${remaining.length === 1 ? '' : 's'})`);
           replayInFlightRef.current = false;
           return;
         }
       }
       if (applied > 0) {
-        setPendingOps([]);
+        setPendingOps(waiting);
         try {
           if (bookmarkHolochainSync) setBookmarks(await hcListBookmarks(hc));
           if (contactHolochainSync) setContacts(await hcListContacts(hc));
@@ -565,7 +580,7 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       replayInFlightRef.current = false;
     })();
-  }, [hc, pendingOps, threadId, bookmarkHolochainSync, contactHolochainSync, sharedLinkHolochainSync]);
+  }, [hc, pendingOps, threadId, chatPassphrase, bookmarkPassphrase, bookmarkHolochainSync, contactHolochainSync, sharedLinkHolochainSync]);
 
   // ─── localStorage persistence ───────────────────────────────
   useEffect(() => { saveJson(LS_BOOKMARKS, demoBookmarks); }, [demoBookmarks]);
@@ -618,7 +633,7 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     } catch (e) { console.error(e); }
   }, [hc, threadId]);
 
-  useEffect(() => { void refreshThread(); }, [refreshThread]);
+  useEffect(() => { void refreshThread(); }, [refreshThread, chatPassphrase]);
 
   // ─── Fetch bridge ──────────────────────────────────────────
   const fetchReader = useCallback(async () => {
@@ -676,7 +691,8 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const now = Date.now();
     const payload = { url: u, title, created_at_ms: now };
     bumpCookieJar();
-    if (!bookmarkHolochainSync) {
+    // While locked it stays on this device; entering the passphrase uploads it.
+    if (!bookmarkHolochainSync || (hc && !bookmarkPassphrase)) {
       setDemoBookmarks((prev) => [...prev, { url: u, title }]);
       return;
     }
@@ -692,7 +708,7 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setDemoBookmarks((prev) => [...prev, { url: u, title }]);
       setPendingOps((prev) => [...prev, { kind: 'bookmark', payload }]);
     }
-  }, [url, hc, bookmarkHolochainSync, bumpCookieJar]);
+  }, [url, hc, bookmarkHolochainSync, bookmarkPassphrase, bumpCookieJar]);
 
   const removeBookmark = useCallback(async (hash: ActionHash | undefined, urlStr: string) => {
     if (!bookmarkHolochainSync) {
@@ -738,6 +754,7 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!body) return;
     const now = Date.now();
     const payload = { thread_id: threadId, body, sent_at_ms: now };
+    if (hc && !chatPassphrase) return; // The panel asks for one; the text stays in the box.
     if (hc) {
       try {
         await hcSendChat(hc, payload);
@@ -753,7 +770,7 @@ export const HolochainProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setPendingOps((prev) => [...prev, { kind: 'chat', payload }]);
       setChatInput('');
     }
-  }, [chatInput, threadId, hc, refreshThread]);
+  }, [chatInput, threadId, hc, chatPassphrase, refreshThread]);
 
   const recordNavigation = useCallback(async (navUrl: string) => {
     const title = (() => { try { return new URL(navUrl).hostname; } catch { return navUrl; } })();

@@ -5,22 +5,24 @@ import {
 } from '@holochain/client'
 import { openBookmarkRow, sealBookmarkForChain } from './lib/bookmarkEnvelope'
 import { decryptMessage, encryptMessage, isCryptoAvailable } from './lib/chatCrypto'
+import { getPassphrase, type PassphraseKind } from './lib/passphrases'
 
 /** Matches `workdir/happ.yaml` role name. */
 export const HC_ROLE_NAME = import.meta.env.VITE_HC_ROLE_NAME ?? 'anon_browser'
 export const HC_ZOME_NAME = 'anon_browser'
 
-const HC_CHAT_PASSPHRASE = (import.meta.env.VITE_HC_CHAT_PASSPHRASE as string | undefined)?.trim()
-const HC_BOOKMARK_PASSPHRASE = (import.meta.env.VITE_HC_BOOKMARK_PASSPHRASE as string | undefined)?.trim()
-
-/** When set, chat bodies are AES-GCM encrypted before `send_chat_message` (per-thread salt). See `.env.example`. */
-export function hcChatEncryptionConfigured(): boolean {
-  return Boolean(HC_CHAT_PASSPHRASE)
+/** Thrown instead of ever writing chat or bookmarks to the chain unencrypted. */
+export class PassphraseRequiredError extends Error {
+  constructor(kind: PassphraseKind) {
+    super(`Set the ${kind} passphrase first. Nothing was sent.`)
+    this.name = 'PassphraseRequiredError'
+  }
 }
 
-/** When set and bookmark sync is on, `create_bookmark` stores an encrypted envelope (see `bookmarkEnvelope.ts`). */
-export function hcBookmarkEncryptionConfigured(): boolean {
-  return Boolean(HC_BOOKMARK_PASSPHRASE)
+function requirePassphrase(kind: PassphraseKind): string {
+  const passphrase = getPassphrase(kind)
+  if (!passphrase || !isCryptoAvailable()) throw new PassphraseRequiredError(kind)
+  return passphrase
 }
 
 // ── Row types ───────────────────────────────────────────────────────────
@@ -136,8 +138,8 @@ function assertArray<T>(val: unknown, label: string): T[] {
 
 export async function hcListBookmarks(client: AppWebsocket): Promise<BookmarkRow[]> {
   const rows = assertArray<BookmarkRow>(await callZome(client, 'list_bookmarks', null), 'list_bookmarks')
-  if (!HC_BOOKMARK_PASSPHRASE || !isCryptoAvailable()) return rows
-  const pp = HC_BOOKMARK_PASSPHRASE
+  const pp = getPassphrase('bookmark')
+  if (!pp || !isCryptoAvailable()) return rows
   return Promise.all(rows.map((r) => openBookmarkRow(r, pp)))
 }
 
@@ -145,14 +147,8 @@ export async function hcCreateBookmark(
   client: AppWebsocket,
   input: { url: string; title: string; created_at_ms: number },
 ): Promise<void> {
-  let payload = input
-  if (HC_BOOKMARK_PASSPHRASE && isCryptoAvailable()) {
-    payload = {
-      ...input,
-      ...(await sealBookmarkForChain(input.url, input.title, HC_BOOKMARK_PASSPHRASE)),
-    }
-  }
-  await callZome(client, 'create_bookmark', payload)
+  const sealed = await sealBookmarkForChain(input.url, input.title, requirePassphrase('bookmark'))
+  await callZome(client, 'create_bookmark', { ...input, ...sealed })
 }
 
 export async function hcDeleteBookmark(client: AppWebsocket, actionHash: ActionHash): Promise<void> {
@@ -187,10 +183,7 @@ export async function hcSendChat(
   client: AppWebsocket,
   input: { thread_id: string; body: string; sent_at_ms: number },
 ): Promise<void> {
-  let body = input.body
-  if (HC_CHAT_PASSPHRASE && isCryptoAvailable()) {
-    body = await encryptMessage(input.body, HC_CHAT_PASSPHRASE, input.thread_id)
-  }
+  const body = await encryptMessage(input.body, requirePassphrase('chat'), input.thread_id)
   await callZome(client, 'send_chat_message', { ...input, body })
 }
 
@@ -202,8 +195,8 @@ export async function hcListThread(
     await callZome(client, 'list_thread_messages', { thread_id: threadId }),
     'list_thread_messages',
   )
-  if (!HC_CHAT_PASSPHRASE || !isCryptoAvailable()) return rows
-  const pp = HC_CHAT_PASSPHRASE
+  const pp = getPassphrase('chat')
+  if (!pp || !isCryptoAvailable()) return rows
   return Promise.all(
     rows.map(async (r) => {
       const pt = await decryptMessage(r.body, pp, threadId)

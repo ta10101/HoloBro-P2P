@@ -71,6 +71,12 @@ export async function decryptMessage(
   }
 }
 
+/** Whether a chat body is still ciphertext, so it was written with another passphrase or none is set. */
+export function looksEncrypted(body: string): boolean {
+  // Base64 of IV (12 bytes) + tag (16) + at least one byte of text.
+  return body.length >= 40 && body.length % 4 === 0 && /^[A-Za-z0-9+/]+={0,2}$/.test(body)
+}
+
 /** Check if encryption is available in this environment. */
 export function isCryptoAvailable(): boolean {
   return typeof crypto !== 'undefined' && typeof crypto.subtle !== 'undefined'

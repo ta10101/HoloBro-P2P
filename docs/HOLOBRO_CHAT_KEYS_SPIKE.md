@@ -1,6 +1,6 @@
 # HoloBro — chat keys (design spike, not implemented)
 
-**Status:** design note only. v1 uses a single optional `VITE_HC_CHAT_PASSPHRASE` with per-thread salt in the client (`src/lib/chatCrypto.ts`).
+**Status:** design note only. v1 uses a single passphrase typed in the app with per-thread salt in the client (`src/lib/chatCrypto.ts`).
 
 ## Problem
 

@@ -1,7 +1,10 @@
 import { Suspense } from 'react'
 import { encodeHashToBase64 } from '@holochain/client'
 import { HolochainEmptyHint } from '../components/HolochainEmptyHint'
-import { hcChatEncryptionConfigured, type ChatMessageRow } from '../holochain'
+import { PassphraseField } from '../components/PassphraseField'
+import type { ChatMessageRow } from '../holochain'
+import { looksEncrypted } from '../lib/chatCrypto'
+import { usePassphrase } from '../lib/passphrases'
 import type { DemoChatLine } from '../lib/holoMirror'
 import { IrcDockPanel } from '../app/lazyPanels'
 
@@ -28,6 +31,7 @@ export function ChatPanel({
   refreshThread,
   sendChat,
 }: Props) {
+  const unlocked = Boolean(usePassphrase('chat'))
   return (
     <section className="panel">
       <h2>P2P chat (Holochain)</h2>
@@ -36,18 +40,18 @@ export function ChatPanel({
         <p className="hint">
           Demo transcript is kept in sync with the last conductor fetch for this thread; reconnect to load live messages.
         </p>
-      ) : hcChatEncryptionConfigured() ? (
+      ) : unlocked ? (
         <p className="hint">
-          Chat payloads are encrypted for this build (passphrase + thread id). Peers need the same{' '}
-          <code className="mono">VITE_HC_CHAT_PASSPHRASE</code> to read messages.
+          Messages are encrypted with your passphrase. Everyone in the thread must enter the same one. Agree on it in
+          person or in another secure app, never in this chat.
         </p>
       ) : (
         <p className="hint">
-          No chat passphrase set — message bodies are stored on chain as plaintext. Set{' '}
-          <code className="mono">VITE_HC_CHAT_PASSPHRASE</code> in <code className="mono">.env.local</code> for AES-GCM
-          ciphertext.
+          Enter a passphrase to read and send messages. Without one, nothing is sent. Messages sent before without a
+          passphrase stay readable to everyone on the network.
         </p>
       )}
+      <PassphraseField kind="chat" label="Chat passphrase" />
       <div className="row">
         <label>
           Thread
@@ -62,7 +66,7 @@ export function ChatPanel({
           ? chatMessages.map((m) => (
               <div key={encodeHashToBase64(m.action_hash)} className="msg">
                 <span className="mono">{encodeHashToBase64(m.author).slice(0, 12)}…</span>
-                {m.body}
+                {looksEncrypted(m.body) ? '🔒 Encrypted with a different passphrase, or none is entered' : m.body}
               </div>
             ))
           : demoChat
@@ -80,13 +84,10 @@ export function ChatPanel({
           onKeyDown={(e) => e.key === 'Enter' && void sendChat()}
           placeholder="Message…"
         />
-        <button type="button" onClick={() => void sendChat()}>
+        <button type="button" disabled={hc && !unlocked} onClick={() => void sendChat()}>
           Send
         </button>
       </div>
-      <p className="hint">
-        Encrypt message bodies client-side before production; the DNA stores opaque text for now.
-      </p>
       <Suspense fallback={<p className="muted">Loading IRC…</p>}>
         <IrcDockPanel />
       </Suspense>

@@ -222,7 +222,7 @@ Open the URL Vite prints (default dev port is aligned with Tauri, often **1420**
 
 2. Install the `.happ` on your conductor and note the **app WebSocket URL** and **token**.
 
-3. Copy `.env.example` to **`.env.local`** and set `VITE_HC_APP_WS`, `VITE_HC_APP_TOKEN`, and optionally `VITE_HC_ADMIN_WS` for signing. Optional: **`VITE_HC_CHAT_PASSPHRASE`** so chat bodies are AES-GCM ciphertext on chain (share the same secret with peers).
+3. Copy `.env.example` to **`.env.local`** and set `VITE_HC_APP_WS`, `VITE_HC_APP_TOKEN`, and optionally `VITE_HC_ADMIN_WS` for signing. Chat and bookmark passphrases are typed in the app, never in this file.
 
 4. Restart `npm run tauri dev` (or rebuild the desktop app) so Vite embeds the env.
 
@@ -236,9 +236,9 @@ Without those variables, HoloBro uses **demo `localStorage`** for bookmarks/cont
 |------|----------|
 | **Browser** | Address bar + embedded webview; optional fetch bridge, find, zoom, privacy toggles, SOCKS/Tor for embedded content. |
 | **Network** | IP / interface stats, traceroute (`tracert` / `traceroute`), rough HTTP download/upload speed sample. |
-| **Bookmarks** | Local by default; optional Holochain sync + optional `VITE_HC_BOOKMARK_PASSPHRASE` for ciphertext on chain. |
+| **Bookmarks** | Local by default; optional Holochain sync, always encrypted with a passphrase you type in the app. |
 | **Contacts** | Trusted contacts with peer keys + optional invite proof. |
-| **Chat** | Threaded messages; optional AES-GCM on chain via `VITE_HC_CHAT_PASSPHRASE` (see `.env.example`). |
+| **Chat** | Threaded messages; always AES-GCM encrypted on chain with a passphrase you type in the app. |
 | **Video** | WebRTC signaling via Holochain zome calls; Video tab auto-polls signals while open (TURN not included). |
 | **Assistant** | Ollama / OpenAI-compatible chat via Tauri backend. |
 

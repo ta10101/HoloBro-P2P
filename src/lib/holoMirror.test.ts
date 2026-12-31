@@ -22,4 +22,9 @@ describe('mergeThreadIntoDemoChat', () => {
     expect(next.find((x) => x.thread === 'other')?.body).toBe('keep')
     expect(next.filter((x) => x.thread === 'general').map((x) => x.body)).toEqual(['hi'])
   })
+
+  it('keeps the readable copy when the messages cannot be decrypted', () => {
+    const prev = [{ thread: 'general', body: 'readable', at: 1 }]
+    expect(mergeThreadIntoDemoChat(prev, 'general', [msg('A'.repeat(40), 1)])).toEqual(prev)
+  })
 })

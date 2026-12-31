@@ -3,10 +3,7 @@
  */
 import type { ReactNode } from 'react';
 import { useHolochain } from '../providers/HolochainProvider';
-import {
-  hcBookmarkEncryptionConfigured,
-  hcChatEncryptionConfigured,
-} from '../holochain';
+import { usePassphrase } from '../lib/passphrases';
 import { HOLOBRO_DOCS_BASE } from '../lib/docLinks';
 import { holobroReleaseTier, releaseTierLabel } from '../lib/releaseProfile';
 
@@ -21,13 +18,15 @@ function Row({ label, value }: { label: string; value: ReactNode }) {
 
 export function PrivacyPanel() {
   const h = useHolochain();
+  const chatUnlocked = Boolean(usePassphrase('chat'));
+  const bookmarksUnlocked = Boolean(usePassphrase('bookmark'));
 
   return (
     <section className="panel">
       <h2>Privacy &amp; Holochain</h2>
       <p className="hint">
         This panel summarizes what this build is doing. It does not change settings — use each feature&apos;s panel for
-        sync toggles, and <code className="mono">.env.local</code> for passphrases (then restart the app).
+        sync toggles and passphrases.
       </p>
 
       <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '1rem', fontSize: 13 }}>
@@ -46,20 +45,20 @@ export function PrivacyPanel() {
             <Row label="Last connect error" value={<span className="mono" style={{ fontSize: 12 }}>{h.hcLastError}</span>} />
           )}
           <Row label="Bookmark sync to DNA" value={h.bookmarkHolochainSync ? 'On' : 'Off (default)'} />
-          <Row label="Bookmark ciphertext on chain" value={hcBookmarkEncryptionConfigured() ? 'Yes' : 'No (plaintext if sync on)'} />
+          <Row label="Bookmark ciphertext on chain" value={bookmarksUnlocked ? 'Yes' : 'Waiting for passphrase — nothing is synced'} />
           <Row label="Contact sync to DNA" value={h.contactHolochainSync ? 'On' : 'Off (default)'} />
           <Row label="Shared link publish to DNA" value={h.sharedLinkHolochainSync ? 'On' : 'Off (default)'} />
-          <Row label="Chat body encryption" value={hcChatEncryptionConfigured() ? 'Yes (VITE_HC_CHAT_PASSPHRASE)' : 'No — plaintext on chain'} />
+          <Row label="Chat body encryption" value={chatUnlocked ? 'Yes' : 'Waiting for passphrase — nothing is sent'} />
           <Row label="Browsing history" value="Device only (not written to Holochain)" />
         </tbody>
       </table>
 
       <h3 style={{ fontSize: 14, marginBottom: 8 }}>Secrets and passphrases</h3>
       <p className="hint" style={{ marginBottom: '1rem' }}>
-        Chat and bookmark passphrases live in <code className="mono">.env.local</code> (see <code className="mono">.env.example</code>
-        ), then restart the dev server or desktop build. They are <strong>shared secrets</strong>: anyone with the same passphrase
-        and access to chain data can decrypt those payloads. Do not commit <code className="mono">.env.local</code>. In-app
-        passphrase storage is not shipped in v1 — see operator doc §6 for backlog. For future key-agreement options, see{' '}
+        You type the passphrases in the Chat and Bookmarks panels. They are kept in memory and forgotten when the app
+        closes. They are <strong>shared secrets</strong>: anyone with the same passphrase and access to chain data can
+        decrypt those payloads. Messages and bookmarks stored earlier without a passphrase stay readable to others.{' '}
+        For future key-agreement options, see{' '}
         <a href={`${HOLOBRO_DOCS_BASE}/HOLOBRO_CHAT_KEYS_SPIKE.md`} target="_blank" rel="noreferrer">
           Chat keys spike (design note)
         </a>

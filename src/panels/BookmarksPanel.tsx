@@ -1,6 +1,8 @@
 import { encodeHashToBase64, type ActionHash } from '@holochain/client'
 import { HolochainEmptyHint } from '../components/HolochainEmptyHint'
-import { hcBookmarkEncryptionConfigured, type BookmarkRow } from '../holochain'
+import { PassphraseField } from '../components/PassphraseField'
+import type { BookmarkRow } from '../holochain'
+import { usePassphrase } from '../lib/passphrases'
 import type { DemoBookmark } from '../lib/holoMirror'
 import type { Tab } from '../app/types'
 
@@ -26,7 +28,8 @@ export function BookmarksPanel({
   setTab,
   removeBookmark,
 }: Props) {
-  const useChainList = hc && bookmarkHolochainSync
+  const unlocked = Boolean(usePassphrase('bookmark'))
+  const useChainList = hc && bookmarkHolochainSync && unlocked
   return (
     <section className="panel">
       <h2>Bookmarks</h2>
@@ -42,12 +45,13 @@ export function BookmarksPanel({
       <p className="hint">
         {bookmarkHolochainSync
           ? hc
-            ? hcBookmarkEncryptionConfigured()
-              ? 'Bookmarks on chain are AES-GCM encrypted (see VITE_HC_BOOKMARK_PASSPHRASE in docs/HOLOBRO_PRIVACY_OPERATORS.md).'
-              : 'Warning: sync is on but VITE_HC_BOOKMARK_PASSPHRASE is not set — bookmark url/title are plaintext on chain.'
+            ? unlocked
+              ? 'New bookmarks are encrypted with your passphrase before they sync.'
+              : 'Sync is waiting for your passphrase. Until then, bookmarks stay on this device.'
             : 'Turned on — connect Holochain to upload and sync; until then new bookmarks stay on this device.'
           : 'Bookmarks stay on this device only until you enable sync above.'}
       </p>
+      {bookmarkHolochainSync ? <PassphraseField kind="bookmark" label="Bookmark passphrase" /> : null}
       <ul className="list">
         {useChainList
           ? bookmarks.map((b) => (

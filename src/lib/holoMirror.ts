@@ -1,3 +1,5 @@
+import { bookmarkLooksEncrypted } from './bookmarkEnvelope'
+import { looksEncrypted } from './chatCrypto'
 import type { BookmarkRow, ChatMessageRow, ContactRow, HistoryRow, SharedLinkRow } from '../holochain'
 
 export type DemoBookmark = { url: string; title: string }
@@ -7,7 +9,7 @@ export type DemoHistoryEntry = { url: string; title: string; visited_at_ms: numb
 export type DemoSharedLink = { url: string; title: string; description: string; tags: string; shared_at_ms: number }
 
 export function mirrorBookmarks(rows: BookmarkRow[]): DemoBookmark[] {
-  return rows.map((b) => ({ url: b.url, title: b.title }))
+  return rows.filter((b) => !bookmarkLooksEncrypted(b.url)).map((b) => ({ url: b.url, title: b.title }))
 }
 
 export function mirrorContacts(rows: ContactRow[]): DemoContact[] {
@@ -23,6 +25,8 @@ export function mergeThreadIntoDemoChat(
   threadId: string,
   messages: ChatMessageRow[],
 ): DemoChatLine[] {
+  // Unreadable (wrong passphrase): keep the readable copies already on this device.
+  if (messages.some((m) => looksEncrypted(m.body))) return prev
   const others = prev.filter((x) => x.thread !== threadId)
   const fromHc = messages.map((m) => ({
     thread: threadId,

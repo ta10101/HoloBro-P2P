@@ -34,8 +34,6 @@ Copy [.env.example](../.env.example) → `.env.local`. Set at minimum:
 | `VITE_HC_APP_TOKEN` | Yes (for live mode) | App authentication token |
 | `VITE_HC_ADMIN_WS` | Optional | Admin WS for signing UX (see `holochainConnect.ts`) |
 | `VITE_HC_ROLE_NAME` | Optional | DNA role; default `anon_browser` must match `workdir/happ.yaml` |
-| `VITE_HC_CHAT_PASSPHRASE` | Optional | AES-GCM for **chat bodies** (per-thread salt) |
-| `VITE_HC_BOOKMARK_PASSPHRASE` | Optional | AES-GCM for **bookmarks** synced to chain (envelope) |
 
 Restart **`npm run dev`** / **`npm run tauri dev`** after any change — Vite bakes these in at build time.
 
@@ -64,16 +62,16 @@ With **`npm run dev`**, DevTools may show **`ws://127.0.0.1:1420/?token=…`** a
 
 ## 3. What each protection does
 
-### Chat (`VITE_HC_CHAT_PASSPHRASE`)
+### Chat (passphrase typed in the Chat panel)
 
-- **When set:** `body` sent to `send_chat_message` is **ciphertext** (base64). `list_thread_messages` responses are decrypted in the client; if decryption fails, the UI shows the **raw** string (supports old plaintext messages).
+- **Without it** nothing is sent. **With it**, `body` sent to `send_chat_message` is **ciphertext** (base64). `list_thread_messages` responses are decrypted in the client; old plaintext messages are still shown, and messages that can't be decrypted are marked as such.
 - **Peers** need the **same passphrase** to read messages in that thread (same secret, not per-user keys).
 - **Not** forward secrecy or Signal-class messaging — see data-classes doc for “best possible” follow-ups.
 
-### Bookmarks (`VITE_HC_BOOKMARK_PASSPHRASE`)
+### Bookmarks (passphrase typed in the Bookmarks panel)
 
 - **When set** and **sync is on:** url+title are JSON-sealed and stored in the DNA `url` field with prefix `holobro-bkm1:`; `title` on chain is empty. The UI decrypts after `list_bookmarks`.
-- **When sync is on** but passphrase **unset:** bookmarks are **plaintext** on chain — the UI shows an explicit warning.
+- **When sync is on** but no passphrase is entered: bookmarks stay on the device until it is.
 - **Legacy:** bookmarks created without the prefix are shown as-is.
 
 ### Bookmarks sync off
@@ -85,8 +83,8 @@ With **`npm run dev`**, DevTools may show **`ws://127.0.0.1:1420/?token=…`** a
 ## 4. Checklist before you call it “private enough”
 
 - [ ] **History:** Confirm you are on a build where history is **not** written to Holochain (policy: local only).
-- [ ] **Bookmarks:** If sync is enabled, set **`VITE_HC_BOOKMARK_PASSPHRASE`** or accept plaintext on chain.
-- [ ] **Chat:** Set **`VITE_HC_CHAT_PASSPHRASE`** if participants agree on a shared secret, or accept plaintext bodies.
+- [ ] **Bookmarks:** If sync is enabled, enter a strong bookmark passphrase (bookmarks synced earlier without one stay plaintext on chain).
+- [ ] **Chat:** agree on a strong passphrase with the participants (messages sent earlier without one stay plaintext on chain).
 - [ ] **Secrets:** Do not commit `.env.local`. Rotate passphrases if leaked; old ciphertext may remain on the DHT.
 - [ ] **Peers:** Anyone who receives the same passphrase and can read chain data can decrypt **those** payloads.
 - [ ] **Threat model:** Document what you assume about the device, conductor, and who runs nodes on your DNA.
@@ -109,7 +107,7 @@ With **`npm run dev`**, DevTools may show **`ws://127.0.0.1:1420/?token=…`** a
 
 ## 6. Suggested next improvements (engineering backlog)
 
-1. **Settings UI** for passphrases (with clear warnings) instead of only `.env` — tricky for security UX. (Privacy panel summarizes risks; v1 remains env-only.)
+1. **Remember passphrases** between launches in the operating system's keychain.
 2. **Per-contact or per-thread keys** instead of one global chat passphrase — see design spike [HOLOBRO_CHAT_KEYS_SPIKE.md](./HOLOBRO_CHAT_KEYS_SPIKE.md).
 3. **Double Ratchet / MLS** class crypto for chat if forward secrecy is required.
 4. **Encrypt bookmark localStorage** at rest (WebCrypto + user password) if device theft is in scope.

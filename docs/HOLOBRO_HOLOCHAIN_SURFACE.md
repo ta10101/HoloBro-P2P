@@ -23,8 +23,6 @@ Defined in `.env.example`. Values are **baked at `vite build` / `tauri build`** 
 | `VITE_HC_APP_TOKEN` | App authentication token (string, UTF-8 bytes, JSON `number[]`, or CSV bytes — see `src/holochainConnect.ts`). |
 | `VITE_HC_ADMIN_WS` | Optional admin WebSocket for one-shot signing authorization (`holochainConnect.ts`). |
 | `VITE_HC_ROLE_NAME` | Cell role in `workdir/happ.yaml` (default `anon_browser`). |
-| `VITE_HC_CHAT_PASSPHRASE` | Optional AES-GCM for chat bodies before zome send (`src/holochain.ts`, `src/lib/chatCrypto.ts`). |
-| `VITE_HC_BOOKMARK_PASSPHRASE` | Optional encryption for bookmark url/title on chain (`src/lib/bookmarkEnvelope.ts`). |
 
 **Boot seed:** `src/main.tsx` copies non-empty `VITE_HC_APP_WS` / `VITE_HC_APP_TOKEN` into `localStorage` so devs don’t have to open Setup on first load.
 

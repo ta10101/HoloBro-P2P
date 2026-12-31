@@ -47,7 +47,7 @@ Many **development** setups use only mode A until packaging supplies mode B; bot
 | **Agent / signing keys** | Prove “this bookmark/chat was me.” Stored in **Lair** (or equivalent keystore), not in GitHub. |
 | **Source chain** | Your personal append-only history of actions in this DNA. |
 | **App WebSocket + token** | **Local control channel** from the UI to the conductor (dev-style). **Not** the same as your agent identity. |
-| **Chat / bookmark passphrase** (`VITE_HC_CHAT_PASSPHRASE`, `VITE_HC_BOOKMARK_PASSPHRASE`) | **Shared secrets** for **encrypting payloads** before they hit the chain. Everyone who should read must share the same secret. **Different** from Lair unlock and from the app token. |
+| **Chat / bookmark passphrase** (typed in the app) | **Shared secrets** for **encrypting payloads** before they hit the chain. Everyone who should read must share the same secret. **Different** from Lair unlock and from the app token. |
 
 ---
 
